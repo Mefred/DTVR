@@ -6,6 +6,10 @@ DTVR is an experimental Rust voice converter. It learns a small acoustic profile
 
 **Expect a synthetic vocoder sound.** The default engine uses a [bundled neural encoder and hybrid neural source-filter vocoder](models/README.md) trained on synthetic English speech. Inference runs locally in Rust. The original DSP engine remains available for comparison. Target resemblance, intelligibility, and speaker anonymity are unverified. Rhythm, accent, pitch movement and spectral features can identify the speaker. Use recordings with permission and disclose synthetic speech.
 
+## Evaluation
+
+In the [M3 synthetic pilot](eval/RESULTS.md), Whisper tiny.en made 46 word errors with Neural, 25 with DSP and zero with Seed-VC across 88 reference words. An independent speaker verifier accepted 10 of 12 Seed-VC target matches and none for either DTVR mode. Both DTVR modes had less energy-envelope timing drift. These short synthetic trials leave human judgments and anonymity unresolved. See the [protocol](eval/README.md) and [open study tasks](https://github.com/Mefred/DTVR/issues/3).
+
 ## Run
 
 Use current stable Rust. Desktop Linux builds target X11 or XWayland and require a Vulkan driver. On Debian or Ubuntu, install the build dependencies with:
