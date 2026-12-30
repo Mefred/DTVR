@@ -1,0 +1,11 @@
+{
+  "pairs": [[52,181],[181,473],[473,806],[806,52]],
+  "sentences": {
+    "enroll": "The weather station reported a sharp rise in temperature.",
+    "reference": "Everyone gathered beside the fountain to watch the parade go by.",
+    "clean": "Could you pass the salt and pepper?",
+    "noisy": "Could you pass the salt and pepper?"
+  },
+  "trials": ["clean", "noisy"],
+  "snr_db": 20
+}

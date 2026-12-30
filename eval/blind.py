@@ -1,9 +1,9 @@
 """Build local, counterbalanced synthetic listening kits without engine labels."""
+import argparse
 import csv
 import io
 import random
 import secrets
-from pathlib import Path
 from zipfile import ZipFile, ZIP_DEFLATED
 
 import numpy as np
@@ -13,17 +13,17 @@ import soundfile as sf
 from common import ENGINES, SPEC, WORK, clip
 
 
-def schedule(rng):
+def schedule(rng, engines=ENGINES):
     pairs = SPEC["pairs"]
     prompts = SPEC["trials"]
-    assert len(prompts) == len(ENGINES)
+    assert len(prompts) <= min(len(engines), len(pairs))
     blocks = []
     for first in range(len(pairs)):
-        for offset in range(len(ENGINES)):
+        for offset in range(len(engines)):
             block = []
             for i, prompt in enumerate(prompts):
                 s, t = pairs[(first+i) % len(pairs)]
-                block.append((s, t, prompt, ENGINES[(offset+i) % len(ENGINES)]))
+                block.append((s, t, prompt, engines[(offset+i) % len(engines)]))
             rng.shuffle(block)
             blocks.append(block)
     rng.shuffle(blocks)
@@ -56,13 +56,14 @@ kit and return ratings.csv to the study organizer through the agreed channel.
 """
 
 
-def build():
-    output = WORK / "blind"
+def build(m4=False):
+    engines = (*ENGINES, "phonetic") if m4 else ENGINES
+    output = WORK / ("blind-m4" if m4 else "blind")
     output.mkdir(exist_ok=False)
     with (output / "private-key.csv").open("w", newline="") as f:
         key = csv.writer(f)
         key.writerow(["kit","item","source","target","prompt","engine"])
-        for block in schedule(random.SystemRandom()):
+        for block in schedule(random.SystemRandom(), engines):
             kit = secrets.token_hex(6)
             with ZipFile(output / f"{kit}.zip", "x", ZIP_DEFLATED) as z:
                 z.writestr("instructions.txt", INSTRUCTIONS)
@@ -78,4 +79,6 @@ def build():
 
 
 if __name__ == "__main__":
-    build()
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--m4", action="store_true")
+    build(parser.parse_args().m4)

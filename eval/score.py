@@ -54,7 +54,7 @@ def recognize(x):
     return processor.batch_decode(ids, skip_special_tokens=True)[0].strip()
 
 
-def run():
+def run(engines=("input", *ENGINES), filename="scores.json"):
     same, other = [], []
     for a in SPEC["calibration"]:
         for b in SPEC["calibration"]:
@@ -62,7 +62,7 @@ def run():
     calibration = calibrate(same, other)
     print(calibration, flush=True)
     rows = []
-    for engine in ("input", *ENGINES):
+    for engine in engines:
         for src, target, prompt, name in trials():
             source = audio(clip(src, prompt))
             path = clip(src, prompt) if engine == "input" else WORK / f"{name}-{engine}.wav"
@@ -81,7 +81,7 @@ def run():
             rows.append(row)
             print(name, engine, hyp, flush=True)
     result = dict(calibration=dict(**calibration, same=same, different=other), trials=rows)
-    (WORK / "scores.json").write_text(json.dumps(result, indent=2, allow_nan=False)+"\n")
+    (WORK / filename).write_text(json.dumps(result, indent=2, allow_nan=False)+"\n")
 
 
 if __name__ == "__main__":

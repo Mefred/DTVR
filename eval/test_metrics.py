@@ -15,6 +15,17 @@ class Metrics(unittest.TestCase):
         self.assertCountEqual([x for block in blocks for x in block],
                               [(s, t, p, e) for s, t, p, _ in trials() for e in ENGINES])
 
+    def test_m4_balanced_blocks(self):
+        engines = (*ENGINES, "phonetic")
+        blocks = schedule(random.Random(4), engines)
+        self.assertEqual(len(blocks), 16)
+        for block in blocks:
+            self.assertEqual(len({x[3] for x in block}), 3)
+            self.assertEqual(len({x[0] for x in block}), 3)
+            self.assertEqual(len({x[2] for x in block}), 3)
+        self.assertCountEqual([x for block in blocks for x in block],
+                              [(s, t, p, e) for s, t, p, _ in trials() for e in engines])
+
     def test_paired_signal(self):
         t = np.arange(16000)/16000
         x = np.sin(2*np.pi*(140*t+50*t*t))

@@ -1,11 +1,21 @@
 """Summarize the four paired source clusters and publish only synthetic metrics."""
+import argparse
 import itertools
 import json
 import numpy as np
-from common import SPEC, ENGINES, trials, WORK
+from common import HERE, ENGINES, trials, WORK
 
-data = json.loads((WORK / "scores.json").read_text())
+parser = argparse.ArgumentParser()
+parser.add_argument("--m4", action="store_true", help="combine phonetic trials with frozen M3 scores")
+args = parser.parse_args()
+data = json.loads(((HERE if args.m4 else WORK) / "scores.json").read_text())
 rows = data["trials"]
+if args.m4:
+    extra = json.loads((WORK / "phonetic.json").read_text())
+    if abs(extra["calibration"]["threshold"] - data["calibration"]["threshold"]) > 1e-4:
+        raise ValueError("Calibration mismatch")
+    rows.extend(extra["trials"])
+    ENGINES = (*ENGINES, "phonetic")
 expected = {(s, t, p, e) for s, t, p, _ in trials() for e in ("input", *ENGINES)}
 assert len(rows) == len(expected) and expected == {
     (r["source"], r["target"], r["prompt"], r["engine"]) for r in rows}
@@ -29,7 +39,7 @@ def fmt(i, value):
     return f"{value:.1f}" if i == 3 else f"{value:.3f}"
 
 
-print("# Synthetic M3 pilot\n")
+print("# M4 synthetic regression suite\n" if args.m4 else "# Synthetic M3 pilot\n")
 print("Four synthetic source and target pairs, three sentences each. "
       "Bracketed ranges are descriptive 95% source-cluster bootstrap intervals. "
       "See [protocol and caveats](README.md).\n")
