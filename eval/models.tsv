@@ -1,0 +1,7 @@
+Plachta/Seed-VC 257283f9f41585055e8f858fba4fd044e5caed6e config_dit_mel_seed_uvit_whisper_small_wavenet.yml DiT_seed_v2_uvit_whisper_small_wavenet_bigvgan_pruned.pth
+funasr/campplus 4fabf087b172c8d3c2e461a824025321bfab0240 campplus_cn_common.bin
+nvidia/bigvgan_v2_22khz_80band_256x 633ff708ed5b74903e86ff1298cf4a98e921c513 config.json bigvgan_generator.pt
+openai/whisper-small 973afd24965f72e36ca33b3055d56a652f456b4d config.json preprocessor_config.json model.safetensors
+openai/whisper-tiny.en 87c7102498dcde7456f24cfd30239ca606ed9063 config.json preprocessor_config.json tokenizer.json tokenizer_config.json special_tokens_map.json merges.txt vocab.json normalizer.json added_tokens.json generation_config.json model.safetensors
+speechbrain/spkrec-ecapa-voxceleb 0f99f2d0ebe89ac095bcc5903c4dd8f72b367286 embedding_model.ckpt
+rhasspy/piper-voices b35e8d70c72a6e090b48d2886a80bce91d8a9593 en/en_US/libritts/high/en_US-libritts-high.onnx.json en/en_US/libritts/high/en_US-libritts-high.onnx

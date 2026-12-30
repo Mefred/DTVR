@@ -1,0 +1,21 @@
+{
+  "scope": "Synthetic pipeline pilot only. No human subjects or listener consent inferred.",
+  "attribution": "Piper en_US-libritts-high, trained on LibriTTS train-clean-360 (Zen et al., CC BY 4.0, https://openslr.org/60/). New synthetic speech from original prompts. Do not redistribute audio as human recordings.",
+  "generator": "rhasspy/piper-voices/en/en_US/libritts/high/en_US-libritts-high.onnx",
+  "pairs": [[0,1],[1,2],[2,3],[3,0]],
+  "calibration": [10,11,12,13,14,15,16,17],
+  "sentences": {
+    "enroll": "Rows of copper lanterns hung above the crowded market square.",
+    "reference": "After lunch we explored the quiet gardens behind the museum and drew a map of the paths.",
+    "calibration": "My neighbor bought fresh peaches and a jar of honey on Friday.",
+    "a": "A tiny yellow bird landed on the fence.",
+    "b": "We need six more chairs for dinner.",
+    "c": "Did you remember to mail the letter?"
+  },
+  "trials": ["a","b","c"],
+  "seed_vc": {
+    "commit": "51383efd921027683c89e5348211d93ff12ac2a8",
+    "diffusion_steps": 10, "length_adjust": 1.0, "inference_cfg_rate": 0.7,
+    "f0_condition": false, "auto_f0_adjust": false, "semi_tone_shift": 0, "fp16": false
+  }
+}
