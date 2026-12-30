@@ -173,30 +173,34 @@ impl Render for Studio {
                     .child(div().text_2xl().font_weight(FontWeight::BOLD).child("DTVR"))
                     .child(
                         div().flex().gap_1().children(
-                            [(Backend::Neural, "Neural"), (Backend::Dsp, "DSP")]
-                                .into_iter()
-                                .map(|(mode, name)| {
-                                    let active = self.backend == mode;
-                                    div()
-                                        .id(name)
-                                        .px_3()
-                                        .py_1()
-                                        .rounded_md()
-                                        .text_sm()
-                                        .bg(rgb(if active { 0x22483f } else { 0x1c2530 }))
-                                        .text_color(rgb(if active { MINT } else { DIM }))
-                                        .child(name)
-                                        .when(!live && !active, |b| {
-                                            b.cursor_pointer()
-                                                .hover(|b| b.bg(rgb(0x334155)))
-                                                .on_click(cx.listener(move |s, _, _, cx| {
-                                                    if s.live.is_none() {
-                                                        s.backend = mode;
-                                                        cx.notify();
-                                                    }
-                                                }))
-                                        })
-                                }),
+                            [
+                                (Backend::Neural, "Neural"),
+                                (Backend::Phonetic, "Phonetic"),
+                                (Backend::Dsp, "DSP"),
+                            ]
+                            .into_iter()
+                            .map(|(mode, name)| {
+                                let active = self.backend == mode;
+                                div()
+                                    .id(name)
+                                    .px_3()
+                                    .py_1()
+                                    .rounded_md()
+                                    .text_sm()
+                                    .bg(rgb(if active { 0x22483f } else { 0x1c2530 }))
+                                    .text_color(rgb(if active { MINT } else { DIM }))
+                                    .child(name)
+                                    .when(!live && !active, |b| {
+                                        b.cursor_pointer().hover(|b| b.bg(rgb(0x334155))).on_click(
+                                            cx.listener(move |s, _, _, cx| {
+                                                if s.live.is_none() {
+                                                    s.backend = mode;
+                                                    cx.notify();
+                                                }
+                                            }),
+                                        )
+                                    })
+                            }),
                         ),
                     )
                     .child(
@@ -304,7 +308,7 @@ pub fn run(path: Option<PathBuf>, backend: Backend) -> anyhow::Result<()> {
         cx.open_window(
             WindowOptions {
                 window_bounds: Some(WindowBounds::Windowed(bounds)),
-                window_min_size: Some(size(px(540.), px(450.))),
+                window_min_size: Some(size(px(590.), px(450.))),
                 ..Default::default()
             },
             move |_, cx| {

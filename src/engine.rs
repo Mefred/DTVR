@@ -2,6 +2,7 @@
 use crate::{
     RATE,
     neural::{self, Code},
+    phones,
 };
 use anyhow::{Result, ensure};
 use rustfft::{Fft, FftPlanner, num_complex::Complex32 as C};
@@ -36,11 +37,16 @@ impl Spectral {
             }),
         }
     }
-    fn envelope(&mut self, x: &[f32; N]) -> Bands {
+    fn envelope<const M: usize>(&mut self, x: &[f32; N]) -> [f32; M] {
         let mut bins: [C; N] = array::from_fn(|i| C::from(x[i] * self.window[i]));
         self.fft.process_with_scratch(&mut bins, &mut self.scratch);
-        let mut bands: Bands =
-            array::from_fn(|i| bins[8 * i..8 * i + 8].iter().map(C::norm_sqr).sum::<f32>());
+        let width = N / 2 / M;
+        let mut bands = array::from_fn(|i| {
+            bins[width * i..width * (i + 1)]
+                .iter()
+                .map(C::norm_sqr)
+                .sum::<f32>()
+        });
         let energy = bands.iter().sum::<f32>() + 1e-12;
         for b in &mut bands {
             *b = 0.5 * (*b / energy + 1e-7).ln();
@@ -109,6 +115,7 @@ pub enum Backend {
     #[default]
     Neural,
     Dsp,
+    Phonetic,
 }
 
 #[derive(Clone)]
@@ -121,6 +128,7 @@ struct Example {
 pub struct Profile {
     backend: Backend,
     examples: Arc<[Example]>,
+    voice: Arc<phones::Voice>,
     pub median_hz: f32,
 }
 impl Profile {
@@ -151,7 +159,15 @@ impl Profile {
         }
         ensure!(pitches.len() >= 20, "Need more voiced speech in target WAV");
         pitches.sort_by(f32::total_cmp);
+        let voice = phones::Voice::learn(
+            reference
+                .windows(N)
+                .step_by(HOP)
+                .take(6000)
+                .map(|frame| (fft.envelope(frame.try_into().unwrap()), rms(frame) >= FLOOR)),
+        );
         Ok(Self {
+            voice: Arc::new(voice),
             backend: Backend::default(),
             examples: examples.into(),
             median_hz: pitches[pitches.len() / 2],
@@ -207,6 +223,8 @@ pub struct Converter {
     excitation: [f32; N],
     previous: [C; N],
     last_code: Option<Code>,
+    phones: phones::History,
+    voiced_frames: u32,
     phase: f32,
     baseline: f32,
     frequency: f32,
@@ -223,6 +241,8 @@ impl Converter {
             excitation: [0.; N],
             previous: [C::default(); N],
             last_code: None,
+            phones: phones::History::default(),
+            voiced_frames: 0,
             phase: 0.,
             baseline: 0.,
             seed: 1234567,
@@ -233,21 +253,44 @@ impl Converter {
     pub fn process(&mut self, input: &[f32; HOP]) -> [f32; HOP] {
         self.history.copy_within(HOP.., 0);
         self.history[N - HOP..].copy_from_slice(input);
-        let level = rms(input);
+        let phonetic = self.profile.backend == Backend::Phonetic;
+        // Match the energy estimate to the trailing spectrum. Rapid block RMS
+        // fluctuations otherwise modulate the new pitch with the old one.
+        let level = if phonetic && rms(input) >= FLOOR {
+            rms(&self.history[N - HOP * 4..])
+        } else {
+            rms(input)
+        };
         let level = if level < FLOOR { 0. } else { level };
         let (hz, v) = pitch(&self.history);
         if v > 0.3 {
             if self.baseline == 0. {
                 self.baseline = hz;
             }
-            self.baseline += 0.005 * (hz - self.baseline);
+            let rate = if phonetic {
+                self.voiced_frames = self.voiced_frames.saturating_add(1);
+                1. / self.voiced_frames.clamp(1, 200) as f32
+            } else {
+                0.005
+            };
+            self.baseline += rate * (hz - self.baseline);
             let desired = self.profile.median_hz * (hz / self.baseline).clamp(0.65, 1.6);
             self.frequency += 0.35 * (desired - self.frequency);
         }
-        let bands = self.fft.envelope(&self.history);
+
         let (filter, v) = match self.profile.backend {
-            Backend::Dsp => (self.fft.filter(self.profile.predict(bands, v > 0.3)), v),
+            Backend::Phonetic => {
+                let bands = self.fft.envelope(&self.history);
+                let periodicity = (v * 1.5).min(0.985);
+                let shape = self.profile.voice.map(&mut self.phones, bands, periodicity);
+                (self.fft.filter(shape), periodicity)
+            }
+            Backend::Dsp => {
+                let bands = self.fft.envelope(&self.history);
+                (self.fft.filter(self.profile.predict(bands, v > 0.3)), v)
+            }
             Backend::Neural => {
+                let bands = self.fft.envelope(&self.history);
                 let mut code = self.profile.map_code(neural::encode(bands), v > 0.3);
                 // Causal smoothing reduces jumps when nearest exemplars change.
                 if let Some(previous) = self.last_code {

@@ -11,6 +11,10 @@ mod desktop;
 fn main() -> Result<()> {
     let mut args: Vec<PathBuf> = env::args_os().skip(1).map(PathBuf::from).collect();
     let backend = match args.first().and_then(|p| p.to_str()) {
+        Some("--phonetic") => {
+            args.remove(0);
+            Backend::Phonetic
+        }
         Some("--dsp") => {
             args.remove(0);
             Backend::Dsp
@@ -26,7 +30,7 @@ fn main() -> Result<()> {
         #[cfg(feature = "desktop")]
         [] | [_] => desktop::run(args.first().cloned(), backend),
         _ => bail!(
-            "Usage: dtvr [--neural|--dsp] [target.wav]  or  dtvr [--neural|--dsp] target.wav source.wav output.wav"
+            "Usage: dtvr [--neural|--dsp|--phonetic] [target.wav]  or  dtvr [--neural|--dsp|--phonetic] target.wav source.wav output.wav"
         ),
     }
 }

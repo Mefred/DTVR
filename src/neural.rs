@@ -3,8 +3,10 @@ use std::array;
 
 pub type Code = [f32; 16];
 const COUNT: usize = 48 * 33 + 16 * 49 + 48 * 17 + 65 * 49;
-static MODEL: [f32; COUNT] = {
-    let bytes: &[u8; COUNT * 4] = include_bytes!("../models/v1.bin");
+static MODEL: [f32; COUNT] = unpack(include_bytes!("../models/v1.bin"));
+
+pub const fn unpack<const COUNT: usize>(bytes: &[u8]) -> [f32; COUNT] {
+    assert!(bytes.len() == COUNT * 4);
     let mut weights = [0.; COUNT];
     let mut i = 0;
     while i < COUNT {
@@ -13,10 +15,13 @@ static MODEL: [f32; COUNT] = {
         i += 1;
     }
     weights
-};
+}
 
 fn dense<const I: usize, const O: usize>(x: [f32; I], offset: usize) -> [f32; O] {
-    let params = &MODEL[offset..];
+    layer(x, &MODEL[offset..])
+}
+
+pub fn layer<const I: usize, const O: usize>(x: [f32; I], params: &[f32]) -> [f32; O] {
     array::from_fn(|row| {
         let w = &params[row * I..(row + 1) * I];
         params[I * O + row] + w.iter().zip(&x).map(|(a, b)| a * b).sum::<f32>()

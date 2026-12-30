@@ -1,4 +1,5 @@
 mod neural;
+mod phones;
 pub const RATE: u32 = 16000;
 mod engine;
 pub mod wav;
