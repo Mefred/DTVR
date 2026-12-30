@@ -5,12 +5,16 @@ use std::{
     path::{Path, PathBuf},
     time::Instant,
 };
+#[cfg(feature = "desktop")]
+mod desktop;
 
 fn main() -> Result<()> {
     let args: Vec<PathBuf> = env::args_os().skip(1).map(PathBuf::from).collect();
     match args.as_slice() {
         [target, source, out] => convert(target, source, out),
-        _ => bail!("Usage: dtvr target.wav source.wav output.wav"),
+        #[cfg(feature = "desktop")]
+        [] | [_] => desktop::run(args.first().cloned()),
+        _ => bail!("Usage: dtvr [target.wav]  or  dtvr target.wav source.wav output.wav"),
     }
 }
 fn load(path: &Path) -> Result<Profile> {
