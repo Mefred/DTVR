@@ -270,8 +270,8 @@ mod tests {
         assert!((profile.median_hz - 200.).abs() < 2.);
         let mut engine = Converter::new(profile);
         let mut y = Vec::new();
-        for chunk in tone(125.).chunks_exact(HOP) {
-            y.extend(engine.process(chunk.try_into().unwrap()));
+        for chunk in tone(125.).as_chunks::<HOP>().0 {
+            y.extend(engine.process(chunk));
         }
         assert!(y.iter().all(|s| s.is_finite() && s.abs() <= 1.));
         assert!(rms(&y) > 0.01);

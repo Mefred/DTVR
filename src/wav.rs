@@ -30,7 +30,9 @@ pub fn read(path: &Path) -> Result<Vec<f32>> {
         !mono.is_empty() && mono.iter().all(|x| x.is_finite() && x.abs() <= 8.),
         "Empty or invalid audio"
     );
-    Ok(resample(mono, spec.sample_rate))
+    let samples = resample(mono, spec.sample_rate);
+    ensure!(!samples.is_empty(), "Recording too short");
+    Ok(samples)
 }
 
 // Windowed sinc with a narrower passband for downsampling. File I/O only.
