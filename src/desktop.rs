@@ -295,7 +295,13 @@ impl Render for Studio {
                     .text_sm()
                     .text_color(rgb(if self.error.is_some() { 0xffac98 } else { DIM }))
                     .child(self.error.clone().unwrap_or_else(|| {
-                        "Default input → default output. Use headphones to avoid feedback.".into()
+                        if self.backend == Backend::Phonetic {
+                            "Experimental · Source voice may remain identifiable. Use headphones."
+                                .into()
+                        } else {
+                            "Default input → default output. Use headphones to avoid feedback."
+                                .into()
+                        }
                     })),
             )
     }

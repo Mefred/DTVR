@@ -8,6 +8,7 @@ ffmpeg -v error -f lavfi -i "flite=text='The quick brown fox jumps over the lazy
 ffmpeg -v error -f lavfi -i "flite=text='Welcome to the voice conversion test. This sentence has short pauses and a different rhythm. Can you understand the words?':voice=kal" -ar 44100 -ac 2 "$dir/source.wav"
 cargo run --locked --release --no-default-features -- "$dir/target.wav" "$dir/source.wav" "$dir/converted.wav"
 cargo run --locked --release --no-default-features -- --dsp "$dir/target.wav" "$dir/source.wav" "$dir/dsp.wav"
+cargo run --locked --release --no-default-features -- --phonetic "$dir/target.wav" "$dir/source.wav" "$dir/phonetic.wav"
 python3 - "$dir" <<'PY'
 from pathlib import Path
 from sys import argv
@@ -23,5 +24,10 @@ with wave.open(str(root / "source.wav")) as src, wave.open(str(root / "converted
         baseline = array.array("h", dsp.readframes(dsp.getnframes()))
         assert max(map(abs, baseline)) > 1000
         assert samples != baseline
-    print("Both engines passed duration, format, distinct output and signal checks")
+    with wave.open(str(root / "phonetic.wav")) as phone:
+        assert phone.getparams() == dst.getparams()
+        candidate = array.array("h", phone.readframes(phone.getnframes()))
+        assert max(map(abs, candidate)) > 1000
+        assert candidate != samples and candidate != baseline
+    print("All three engines passed duration, format, distinct output and signal checks")
 PY
