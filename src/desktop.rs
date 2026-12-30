@@ -1,6 +1,6 @@
 mod audio;
 use audio::Live;
-use dtvr::Profile;
+use dtvr::{Backend, Profile};
 use gpui::{Context, prelude::*, *};
 use std::{path::PathBuf, sync::atomic::Ordering::Relaxed, time::Duration};
 
@@ -9,6 +9,7 @@ const DIM: u32 = 0xa1afbc;
 const BG: u32 = 0x10151b;
 
 struct Studio {
+    backend: Backend,
     target: Option<(String, Profile)>,
     live: Option<Live>,
     busy: bool,
@@ -79,7 +80,7 @@ impl Studio {
         self.error = None;
         if self.live.take().is_none() && !self.busy {
             if let Some((_, profile)) = &self.target {
-                match Live::start(profile.clone()) {
+                match Live::start(profile.clone().with_backend(self.backend)) {
                     Ok(stream) => self.live = Some(stream),
                     Err(e) => self.error = Some(format!("{e:#}")),
                 }
@@ -170,6 +171,34 @@ impl Render for Studio {
                     .items_center()
                     .justify_between()
                     .child(div().text_2xl().font_weight(FontWeight::BOLD).child("DTVR"))
+                    .child(
+                        div().flex().gap_1().children(
+                            [(Backend::Neural, "Neural"), (Backend::Dsp, "DSP")]
+                                .into_iter()
+                                .map(|(mode, name)| {
+                                    let active = self.backend == mode;
+                                    div()
+                                        .id(name)
+                                        .px_3()
+                                        .py_1()
+                                        .rounded_md()
+                                        .text_sm()
+                                        .bg(rgb(if active { 0x22483f } else { 0x1c2530 }))
+                                        .text_color(rgb(if active { MINT } else { DIM }))
+                                        .child(name)
+                                        .when(!live && !active, |b| {
+                                            b.cursor_pointer()
+                                                .hover(|b| b.bg(rgb(0x334155)))
+                                                .on_click(cx.listener(move |s, _, _, cx| {
+                                                    if s.live.is_none() {
+                                                        s.backend = mode;
+                                                        cx.notify();
+                                                    }
+                                                }))
+                                        })
+                                }),
+                        ),
+                    )
                     .child(
                         div()
                             .text_sm()
@@ -268,7 +297,7 @@ impl Render for Studio {
     }
 }
 
-pub fn run(path: Option<PathBuf>) -> anyhow::Result<()> {
+pub fn run(path: Option<PathBuf>, backend: Backend) -> anyhow::Result<()> {
     Application::new().run(move |cx: &mut App| {
         cx.on_window_closed(|cx| cx.quit()).detach();
         let bounds = Bounds::centered(None, size(px(610.), px(454.)), cx);
@@ -281,6 +310,7 @@ pub fn run(path: Option<PathBuf>) -> anyhow::Result<()> {
             move |_, cx| {
                 cx.new(move |cx| {
                     let mut studio = Studio {
+                        backend,
                         target: None,
                         live: None,
                         busy: false,

@@ -1,5 +1,5 @@
 use anyhow::{Context, Result, bail};
-use dtvr::{Converter, HOP, Profile, wav};
+use dtvr::{Backend, Converter, HOP, Profile, wav};
 use std::{
     env,
     path::{Path, PathBuf},
@@ -9,19 +9,32 @@ use std::{
 mod desktop;
 
 fn main() -> Result<()> {
-    let args: Vec<PathBuf> = env::args_os().skip(1).map(PathBuf::from).collect();
+    let mut args: Vec<PathBuf> = env::args_os().skip(1).map(PathBuf::from).collect();
+    let backend = match args.first().and_then(|p| p.to_str()) {
+        Some("--dsp") => {
+            args.remove(0);
+            Backend::Dsp
+        }
+        Some("--neural") => {
+            args.remove(0);
+            Backend::Neural
+        }
+        _ => Backend::default(),
+    };
     match args.as_slice() {
-        [target, source, out] => convert(target, source, out),
+        [target, source, out] => convert(target, source, out, backend),
         #[cfg(feature = "desktop")]
-        [] | [_] => desktop::run(args.first().cloned()),
-        _ => bail!("Usage: dtvr [target.wav]  or  dtvr target.wav source.wav output.wav"),
+        [] | [_] => desktop::run(args.first().cloned(), backend),
+        _ => bail!(
+            "Usage: dtvr [--neural|--dsp] [target.wav]  or  dtvr [--neural|--dsp] target.wav source.wav output.wav"
+        ),
     }
 }
 fn load(path: &Path) -> Result<Profile> {
     Profile::learn(&wav::read(path).context("Reading target WAV")?)
 }
-fn convert(target: &Path, source: &Path, out: &Path) -> Result<()> {
-    let profile = load(target)?;
+fn convert(target: &Path, source: &Path, out: &Path, backend: Backend) -> Result<()> {
+    let profile = load(target)?.with_backend(backend);
     let input = wav::read(source).context("Reading source WAV")?;
     let mut converter = Converter::new(profile.clone());
     let mut output = Vec::with_capacity(input.len());
@@ -37,7 +50,7 @@ fn convert(target: &Path, source: &Path, out: &Path) -> Result<()> {
     wav::write(out, &output).context("Creating output WAV (choose a new file)")?;
     times.sort_by(f64::total_cmp);
     println!(
-        "Target median {:.1} Hz | {} blocks | processing p50 {:.3} ms, p95 {:.3} ms, max {:.3} ms per 5 ms",
+        "{backend:?} | Target median {:.1} Hz | {} blocks | processing p50 {:.3} ms, p95 {:.3} ms, max {:.3} ms per 5 ms",
         profile.median_hz,
         times.len(),
         times[times.len() / 2],
