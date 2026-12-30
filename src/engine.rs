@@ -1,5 +1,8 @@
 //! Past-only analysis, target exemplar regression and minimum-phase vocoding.
-use crate::RATE;
+use crate::{
+    RATE,
+    neural::{self, Code},
+};
 use anyhow::{Result, ensure};
 use rustfft::{Fft, FftPlanner, num_complex::Complex32 as C};
 use std::{array, sync::Arc};
@@ -46,11 +49,12 @@ impl Spectral {
     }
 
     // Fold the real cepstrum onto positive times to recover a causal filter.
-    fn filter(&mut self, bands: Bands) -> [C; N] {
+    fn filter<const M: usize>(&mut self, bands: [f32; M]) -> [C; N] {
         let mut h: [C; N] = array::from_fn(|i| {
-            let f = ((i.min(N - i) as f32 - 3.5) / 8.).max(0.);
-            let k = (f as usize).min(B - 1);
-            C::from(bands[k] + f.fract() * (bands[(k + 1).min(B - 1)] - bands[k]))
+            let width = (N / 2 / M) as f32;
+            let f = ((i.min(N - i) as f32 - (width - 1.) / 2.) / width).max(0.);
+            let k = (f as usize).min(M - 1);
+            C::from(bands[k] + f.fract() * (bands[(k + 1).min(M - 1)] - bands[k]))
         });
         self.ifft.process_with_scratch(&mut h, &mut self.scratch);
         h[0] /= N as f32;
@@ -100,17 +104,31 @@ fn pitch(x: &[f32; N]) -> (f32, f32) {
     (0., 0.)
 }
 
+#[derive(Clone, Copy, Default, PartialEq, Eq, Debug)]
+pub enum Backend {
+    #[default]
+    Neural,
+    Dsp,
+}
+
 #[derive(Clone)]
 struct Example {
+    code: Code,
     bands: Bands,
     voiced: bool,
 }
 #[derive(Clone)]
 pub struct Profile {
+    backend: Backend,
     examples: Arc<[Example]>,
     pub median_hz: f32,
 }
 impl Profile {
+    pub fn with_backend(mut self, backend: Backend) -> Self {
+        self.backend = backend;
+        self
+    }
+
     pub fn learn(reference: &[f32]) -> Result<Self> {
         let mut fft = Spectral::new();
         let mut examples = Vec::new();
@@ -124,26 +142,26 @@ impl Profile {
             if v > 0.5 {
                 pitches.push(hz);
             }
+            let bands = fft.envelope(x);
             examples.push(Example {
-                bands: fft.envelope(x),
+                bands,
+                code: neural::encode(bands),
                 voiced: v > 0.3,
             });
         }
         ensure!(pitches.len() >= 20, "Need more voiced speech in target WAV");
         pitches.sort_by(f32::total_cmp);
         Ok(Self {
+            backend: Backend::default(),
             examples: examples.into(),
             median_hz: pitches[pitches.len() / 2],
         })
     }
 
-    fn predict(&self, x: Bands, voiced: bool) -> Bands {
+    fn neighbors(&self, distance: impl Fn(&Example) -> f32) -> [&Example; 4] {
         let mut nearest = [(f32::MAX, 0usize); 4];
         for (i, e) in self.examples.iter().enumerate() {
-            let mut d = if e.voiced == voiced { 0. } else { 12. };
-            for k in 0..B {
-                d += (x[k] - e.bands[k]).powi(2) * if k < 12 { 1. } else { 0.25 };
-            }
+            let d = distance(e);
             if d < nearest[3].0 {
                 nearest[3] = (d, i);
                 for j in (1..4).rev() {
@@ -153,15 +171,32 @@ impl Profile {
                 }
             }
         }
-        // Preserve some phonetic detail while shifting toward the target.
-        array::from_fn(|k| {
-            0.28 * x[k]
-                + 0.18
-                    * nearest
-                        .iter()
-                        .map(|&(_, i)| self.examples[i].bands[k])
-                        .sum::<f32>()
-        })
+        nearest.map(|(_, i)| &self.examples[i])
+    }
+
+    fn predict(&self, x: Bands, voiced: bool) -> Bands {
+        let nearest = self.neighbors(|e| {
+            let mut d = if e.voiced == voiced { 0. } else { 12. };
+            for k in 0..B {
+                d += (x[k] - e.bands[k]).powi(2) * if k < 12 { 1. } else { 0.25 };
+            }
+            d
+        });
+        array::from_fn(|k| 0.28 * x[k] + 0.18 * nearest.iter().map(|e| e.bands[k]).sum::<f32>())
+    }
+
+    fn map_code(&self, source: Code, voiced: bool) -> Code {
+        let nearest = self.neighbors(|e| {
+            let penalty = if e.voiced == voiced { 0. } else { 2. };
+            penalty
+                + source
+                    .iter()
+                    .zip(&e.code)
+                    .map(|(x, y)| (x - y).powi(2))
+                    .sum::<f32>()
+        });
+        // Interpolate in bottleneck space before the nonlinear decoder.
+        array::from_fn(|k| 0.2 * source[k] + 0.2 * nearest.iter().map(|e| e.code[k]).sum::<f32>())
     }
 }
 
@@ -171,6 +206,7 @@ pub struct Converter {
     history: [f32; N],
     excitation: [f32; N],
     previous: [C; N],
+    last_code: Option<Code>,
     phase: f32,
     baseline: f32,
     frequency: f32,
@@ -186,6 +222,7 @@ impl Converter {
             history: [0.; N],
             excitation: [0.; N],
             previous: [C::default(); N],
+            last_code: None,
             phase: 0.,
             baseline: 0.,
             seed: 1234567,
@@ -207,10 +244,22 @@ impl Converter {
             let desired = self.profile.median_hz * (hz / self.baseline).clamp(0.65, 1.6);
             self.frequency += 0.35 * (desired - self.frequency);
         }
-        let bands = self
-            .profile
-            .predict(self.fft.envelope(&self.history), v > 0.3);
-        let filter = self.fft.filter(bands);
+        let bands = self.fft.envelope(&self.history);
+        let (filter, v) = match self.profile.backend {
+            Backend::Dsp => (self.fft.filter(self.profile.predict(bands, v > 0.3)), v),
+            Backend::Neural => {
+                let mut code = self.profile.map_code(neural::encode(bands), v > 0.3);
+                // Causal smoothing reduces jumps when nearest exemplars change.
+                if let Some(previous) = self.last_code {
+                    code = array::from_fn(|i| 0.75 * code[i] + 0.25 * previous[i]);
+                }
+                self.last_code = if level > 0. { Some(code) } else { None };
+                let decoded = neural::decode(code);
+                let envelope: [f32; 64] = array::from_fn(|i| decoded[i].clamp(-9., 0.));
+                let noise = (decoded[64] * 0.1).clamp(0., 1.);
+                (self.fft.filter(envelope), v * (1. - noise * noise))
+            }
+        };
         self.excitation.copy_within(HOP.., 0);
         let step = self.frequency / RATE as f32;
         for s in &mut self.excitation[N - HOP..] {
