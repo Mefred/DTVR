@@ -18,3 +18,8 @@ rustfft = "6"
 
 [profile.dev]
 debug = 0
+
+# GPUI 0.2 pulls zed-async-tar, which requires xattr 0.2 and uses only set().
+# Forward it to current xattr because libc removed Linux ENOATTR.
+[patch.crates-io]
+xattr = { path = "compat/xattr" }
