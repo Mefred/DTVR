@@ -1,5 +1,7 @@
 # DTVR · Direct Target Voice Replacement
 
+[Implementation tracker](https://github.com/Mefred/DTVR/issues/1) · [Neural conversion milestone](https://github.com/Mefred/DTVR/issues/2)
+
 DTVR is an experimental Rust voice converter. It learns a small acoustic profile from a local WAV and resynthesizes incoming speech with new excitation. The GPUI desktop app monitors the default microphone through the default playback device. The same executable can convert files.
 
 **Expect a synthetic vocoder sound.** This is a causal DSP and nearest-neighbor baseline. It has no pretrained neural model. Target resemblance, intelligibility, and speaker anonymity are unverified. Rhythm, accent, pitch movement and spectral features can identify the speaker. Use recordings with permission and disclose synthetic speech.
