@@ -1,0 +1,27 @@
+{
+  "attribution": "New synthetic speech generated locally with Piper en_US-libritts-high, trained on LibriTTS train-clean-360 (Zen et al., https://openslr.org/60/, CC BY 4.0). No original recordings redistributed.",
+  "train": [23, 58, 97, 135, 201, 290, 387, 432, 566, 603, 717, 825],
+  "probe": [38, 224, 422, 735],
+  "sentences": [
+    "Pack those heavy books into five small boxes.",
+    "Who keeps knocking at the wooden gate?",
+    "Sophie made a warm pie with ripe cherries.",
+    "An orange kite flew high above the beach.",
+    "Please turn left at the second crossing.",
+    "Keep the milk cold until breakfast.",
+    "My aunt enjoys hiking through shady valleys.",
+    "Fold your jacket and put it on the shelf.",
+    "George found a shiny coin near the bridge.",
+    "They usually visit us in early spring.",
+    "The engine started with a loud roar.",
+    "Bring a cup of tea for each guest."
+  ],
+  "probe_sentences": [
+    "Several planes circled the airfield at dusk.",
+    "We watched the waves crash against the rocks.",
+    "The old piano needs a little work.",
+    "Please write your answer in the empty space.",
+    "Which train arrives before noon?",
+    "The chef poured the soup into a bowl."
+  ]
+}
