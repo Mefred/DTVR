@@ -1,0 +1,20 @@
+[package]
+name = "dtvr"
+version = "0.1.0"
+edition = "2024"
+license = "Apache-2.0"
+
+[features]
+default = ["desktop"]
+desktop = ["dep:gpui", "dep:cpal", "dep:rtrb"]
+
+[dependencies]
+gpui = {version = "=0.2.2", optional = true, default-features = false, features = ["x11", "font-kit"]}
+cpal = {version = "0.15", optional = true}
+rtrb = {version = "0.3", optional = true}
+hound = "3.5"
+anyhow = "1"
+rustfft = "6"
+
+[profile.dev]
+debug = 0
